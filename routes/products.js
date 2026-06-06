@@ -25,6 +25,17 @@ router.get('/', async (req, res) => {
   }
 });
 
+// Get inventory summary
+router.get('/summary/totals', authenticateToken, requireAdmin, async (_req, res) => {
+  try {
+    const summary = await Product.getSummary();
+    res.json({ summary });
+  } catch (error) {
+    console.error('Get inventory summary error:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+});
+
 // Get product by ID
 router.get('/:id', async (req, res) => {
   try {

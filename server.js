@@ -17,11 +17,13 @@ const authRoutes = require("./routes/auth");
 const productRoutes = require("./routes/products");
 const categoryRoutes = require("./routes/categories");
 const orderRoutes = require("./routes/orders");
+const purchaseRoutes = require("./routes/purchases");
 
 app.use("/api/auth", authRoutes);
 app.use("/api/products", productRoutes);
 app.use("/api/categories", categoryRoutes);
 app.use("/api/orders", orderRoutes);
+app.use("/api/purchases", purchaseRoutes);
 
 // Health check
 app.get("/api/health", (_req, res) => {
@@ -40,5 +42,5 @@ app.use((req, res) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`AgriMarket server running on http://127.0.0.1:${PORT}`);
+  console.log(`InventoryPro server running on http://127.0.0.1:${PORT}`);
 });
