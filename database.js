@@ -380,6 +380,15 @@ function seedDatabase() {
         { name: 'Sea Cucumber 500g', price: 200, original_price: 250, discount: 20, rating: 4.7, reviews: 25, image: 'https://via.placeholder.com/200?text=Sea+Cucumber', category_id: 6 },
         { name: 'Jellyfish 300g', price: 25, original_price: 30, discount: 17, rating: 4.2, reviews: 40, image: 'https://via.placeholder.com/200?text=Jellyfish', category_id: 6 },
         { name: 'Roe Caviar 50g', price: 300, original_price: 400, discount: 25, rating: 5.0, reviews: 10, image: 'https://via.placeholder.com/200?text=Roe+Caviar', category_id: 6 },
+      ];
+
+      products.forEach(product => {
+        db.run(
+          `INSERT INTO products (name, price, original_price, discount, rating, reviews, image, category_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          [product.name, product.price, product.original_price, product.discount, product.rating, product.reviews, product.image, product.category_id]
+        );
+      });
 
       console.log('Seeded products.');
     }

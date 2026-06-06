@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AgriMarket | Agriculture Marketplace</title>
+  <title>StockWise | Inventory, Sales & Purchase Tracker</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -13,292 +13,346 @@
   <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
   <script type="text/babel">
-    const LoginCard = ({ title, description, actionLabel, helperText, helperLink, role, onLogin, onRegister }) => {
-      const [status, setStatus] = React.useState("");
-      const [isLoading, setIsLoading] = React.useState(false);
-      const [isRegister, setIsRegister] = React.useState(false);
+    const currency = new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: "USD",
+      maximumFractionDigits: 0,
+    });
 
-      const handleSubmit = async (event) => {
+    const initialItems = [
+      { id: 1, sku: "ITM-1001", name: "Premium Rice Bag", category: "Groceries", supplier: "Harvest Co.", stock: 120, reorder: 35, cost: 34, price: 48, location: "Aisle A-01" },
+      { id: 2, sku: "ITM-1002", name: "Wireless Barcode Scanner", category: "Equipment", supplier: "ScanPro", stock: 18, reorder: 10, cost: 86, price: 129, location: "Shelf B-07" },
+      { id: 3, sku: "ITM-1003", name: "Organic Fertilizer", category: "Supplies", supplier: "GreenGrow", stock: 24, reorder: 25, cost: 16, price: 27, location: "Warehouse 2" },
+      { id: 4, sku: "ITM-1004", name: "Cotton Work Gloves", category: "Apparel", supplier: "SafeHands", stock: 9, reorder: 20, cost: 4, price: 9, location: "Aisle C-04" },
+    ];
+
+    const initialSales = [
+      { id: 1, invoice: "SAL-2401", date: "2026-06-01", customer: "Blue Valley Store", item: "Premium Rice Bag", quantity: 18, amount: 864, status: "Paid" },
+      { id: 2, invoice: "SAL-2402", date: "2026-06-03", customer: "Metro Farm Supply", item: "Organic Fertilizer", quantity: 12, amount: 324, status: "Pending" },
+      { id: 3, invoice: "SAL-2403", date: "2026-06-05", customer: "Northside Retail", item: "Cotton Work Gloves", quantity: 30, amount: 270, status: "Paid" },
+    ];
+
+    const initialPurchases = [
+      { id: 1, po: "PO-7801", date: "2026-05-28", supplier: "Harvest Co.", item: "Premium Rice Bag", quantity: 60, cost: 2040, status: "Received" },
+      { id: 2, po: "PO-7802", date: "2026-06-02", supplier: "GreenGrow", item: "Organic Fertilizer", quantity: 80, cost: 1280, status: "Ordered" },
+      { id: 3, po: "PO-7803", date: "2026-06-04", supplier: "SafeHands", item: "Cotton Work Gloves", quantity: 200, cost: 800, status: "In Transit" },
+    ];
+
+    const storage = {
+      get(key, fallback) {
+        try {
+          return JSON.parse(localStorage.getItem(key)) || fallback;
+        } catch (_error) {
+          return fallback;
+        }
+      },
+      set(key, value) {
+        localStorage.setItem(key, JSON.stringify(value));
+      },
+    };
+
+    const MetricCard = ({ label, value, note, tone }) => (
+      <article className={`metric-card ${tone || ""}`}>
+        <span>{label}</span>
+        <strong>{value}</strong>
+        <small>{note}</small>
+      </article>
+    );
+
+    const StatusBadge = ({ children }) => (
+      <span className={`badge ${String(children).toLowerCase().replace(/\s+/g, "-")}`}>{children}</span>
+    );
+
+    const ItemForm = ({ onAddItem }) => {
+      const handleSubmit = (event) => {
         event.preventDefault();
         const formData = new FormData(event.target);
-        const email = formData.get("email");
-        const password = formData.get("password");
-
-        setIsLoading(true);
-        setStatus("");
-
-        try {
-          const endpoint = isRegister ? "/api/auth/register" : "/api/auth/login";
-          const response = await fetch(endpoint, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({ email, password, role }),
-          });
-
-          const payload = await response.json();
-          if (response.ok) {
-            localStorage.setItem("token", payload.token);
-            localStorage.setItem("user", JSON.stringify(payload.user));
-            setStatus(isRegister ? "Account created successfully!" : "Signed in.");
-            if (isRegister) {
-              onRegister && onRegister(payload.user);
-            } else {
-              onLogin && onLogin(payload.user);
-            }
-          } else {
-            setStatus(payload.message || "Error occurred.");
-          }
-        } catch (error) {
-          setStatus("Unable to reach the server. Please try again.");
-        } finally {
-          setIsLoading(false);
-        }
+        onAddItem({
+          id: Date.now(),
+          sku: formData.get("sku"),
+          name: formData.get("name"),
+          category: formData.get("category"),
+          supplier: formData.get("supplier"),
+          stock: Number(formData.get("stock")),
+          reorder: Number(formData.get("reorder")),
+          cost: Number(formData.get("cost")),
+          price: Number(formData.get("price")),
+          location: formData.get("location"),
+        });
+        event.target.reset();
       };
 
       return (
-        <div className={`login-card ${role === "user" ? "alt" : ""}`}>
-          <h2>{title}</h2>
-          <p>{description}</p>
-          <form onSubmit={handleSubmit}>
-            <label>
-              Email
-              <input
-                name="email"
-                type="email"
-                placeholder={role === "admin" ? "admin@agrimarket.com" : "you@email.com"}
-                required
-              />
-            </label>
-            <label>
-              Password
-              <input name="password" type="password" placeholder="Enter your password" required />
-            </label>
-            <button className="cta full" type="submit" disabled={isLoading}>
-              {isLoading ? (isRegister ? "Creating account..." : "Signing in...") : (isRegister ? "Register" : actionLabel)}
-            </button>
-            <span className="helper">
-              {helperText} <a href="#" onClick={() => setIsRegister(!isRegister)}>{isRegister ? "Already have an account? Login" : helperLink}</a>
-            </span>
-            {status && <span className="status">{status}</span>}
-          </form>
-        </div>
+        <form className="panel form-panel" onSubmit={handleSubmit}>
+          <div className="section-heading compact">
+            <span className="eyebrow">Quick add</span>
+            <h2>Add new inventory item</h2>
+          </div>
+          <div className="form-grid">
+            <label>SKU<input name="sku" placeholder="ITM-1005" required /></label>
+            <label>Item name<input name="name" placeholder="Item name" required /></label>
+            <label>Category<input name="category" placeholder="Category" required /></label>
+            <label>Supplier<input name="supplier" placeholder="Supplier" required /></label>
+            <label>Stock<input name="stock" type="number" min="0" placeholder="0" required /></label>
+            <label>Reorder level<input name="reorder" type="number" min="0" placeholder="10" required /></label>
+            <label>Cost price<input name="cost" type="number" min="0" placeholder="20" required /></label>
+            <label>Selling price<input name="price" type="number" min="0" placeholder="30" required /></label>
+            <label className="wide">Location<input name="location" placeholder="Warehouse / shelf" required /></label>
+          </div>
+          <button className="primary-button" type="submit">Save item record</button>
+        </form>
       );
     };
 
-    const ProductCard = ({ product, onAddToCart }) => (
-      <div className="product-card">
-        <img src={product.image} alt={product.name} />
-        <h4>{product.name}</h4>
-        <div className="product-price">
-          <span className="current-price">${product.price}</span>
-          {product.original_price && <span className="original-price">${product.original_price}</span>}
-          {product.discount && <span className="discount">{product.discount}% off</span>}
-        </div>
-        <div className="product-rating">
-          <span>⭐ {product.rating}</span>
-          <span>({product.reviews} reviews)</span>
-        </div>
-        <button className="add-to-cart" onClick={() => onAddToCart(product)}>Add to Cart</button>
-      </div>
-    );
+    const TransactionForm = ({ type, items, onAddTransaction }) => {
+      const isSale = type === "sale";
+      const handleSubmit = (event) => {
+        event.preventDefault();
+        const formData = new FormData(event.target);
+        const quantity = Number(formData.get("quantity"));
+        const selectedItem = items.find((item) => item.name === formData.get("item"));
+        const amount = quantity * Number(isSale ? selectedItem?.price || 0 : selectedItem?.cost || 0);
 
-    const CategoryCard = ({ category }) => (
-      <div className="category-card">
-        <img src={category.image} alt={category.name} />
-        <h4>{category.name}</h4>
-      </div>
-    );
+        onAddTransaction({
+          id: Date.now(),
+          date: formData.get("date"),
+          item: formData.get("item"),
+          quantity,
+          amount,
+          cost: amount,
+          invoice: `SAL-${Date.now().toString().slice(-4)}`,
+          po: `PO-${Date.now().toString().slice(-4)}`,
+          customer: formData.get("party"),
+          supplier: formData.get("party"),
+          status: formData.get("status"),
+        });
+        event.target.reset();
+      };
+
+      return (
+        <form className="mini-form" onSubmit={handleSubmit}>
+          <label>Date<input name="date" type="date" required /></label>
+          <label>{isSale ? "Customer" : "Supplier"}<input name="party" placeholder={isSale ? "Customer name" : "Supplier name"} required /></label>
+          <label>Item
+            <select name="item" required>
+              <option value="">Select item</option>
+              {items.map((item) => <option key={item.id} value={item.name}>{item.name}</option>)}
+            </select>
+          </label>
+          <label>Quantity<input name="quantity" type="number" min="1" placeholder="1" required /></label>
+          <label>Status
+            <select name="status" defaultValue={isSale ? "Paid" : "Received"}>
+              {isSale ? (
+                <>
+                  <option>Paid</option>
+                  <option>Pending</option>
+                </>
+              ) : (
+                <>
+                  <option>Received</option>
+                  <option>Ordered</option>
+                  <option>In Transit</option>
+                </>
+              )}
+            </select>
+          </label>
+          <button className="secondary-button" type="submit">Record {isSale ? "sale" : "purchase"}</button>
+        </form>
+      );
+    };
 
     const App = () => {
-      const [categories, setCategories] = React.useState([]);
-      const [products, setProducts] = React.useState([]);
-      const [searchQuery, setSearchQuery] = React.useState("");
-      const [user, setUser] = React.useState(null);
-      const [cart, setCart] = React.useState([]);
+      const [items, setItems] = React.useState(() => storage.get("stockwise-items", initialItems));
+      const [sales, setSales] = React.useState(() => storage.get("stockwise-sales", initialSales));
+      const [purchases, setPurchases] = React.useState(() => storage.get("stockwise-purchases", initialPurchases));
+      const [query, setQuery] = React.useState("");
 
-      React.useEffect(() => {
-        fetchCategories();
-        fetchProducts();
-        checkAuth();
-      }, []);
+      React.useEffect(() => storage.set("stockwise-items", items), [items]);
+      React.useEffect(() => storage.set("stockwise-sales", sales), [sales]);
+      React.useEffect(() => storage.set("stockwise-purchases", purchases), [purchases]);
 
-      const fetchCategories = async () => {
-        try {
-          const response = await fetch('/api/categories');
-          const data = await response.json();
-          setCategories(data.categories || []);
-        } catch (error) {
-          console.error('Error fetching categories:', error);
-        }
+      const filteredItems = items.filter((item) =>
+        [item.name, item.sku, item.category, item.supplier, item.location]
+          .join(" ")
+          .toLowerCase()
+          .includes(query.toLowerCase())
+      );
+
+      const totalStock = items.reduce((sum, item) => sum + item.stock, 0);
+      const inventoryValue = items.reduce((sum, item) => sum + item.stock * item.cost, 0);
+      const salesValue = sales.reduce((sum, sale) => sum + sale.amount, 0);
+      const purchaseValue = purchases.reduce((sum, purchase) => sum + purchase.cost, 0);
+      const lowStockCount = items.filter((item) => item.stock <= item.reorder).length;
+
+      const addItem = (item) => setItems((current) => [item, ...current]);
+
+      const addSale = (sale) => {
+        setSales((current) => [sale, ...current]);
+        setItems((current) => current.map((item) => item.name === sale.item ? { ...item, stock: Math.max(0, item.stock - sale.quantity) } : item));
       };
 
-      const fetchProducts = async (query = "") => {
-        try {
-          const url = query ? `/api/products?search=${encodeURIComponent(query)}` : '/api/products';
-          const response = await fetch(url);
-          const data = await response.json();
-          setProducts(data.products || []);
-        } catch (error) {
-          console.error('Error fetching products:', error);
-        }
+      const addPurchase = (purchase) => {
+        setPurchases((current) => [purchase, ...current]);
+        setItems((current) => current.map((item) => item.name === purchase.item ? { ...item, stock: item.stock + purchase.quantity } : item));
       };
-
-      const checkAuth = () => {
-        const token = localStorage.getItem("token");
-        const userData = localStorage.getItem("user");
-        if (token && userData) {
-          setUser(JSON.parse(userData));
-        }
-      };
-
-      const handleSearch = (event) => {
-        event.preventDefault();
-        fetchProducts(searchQuery);
-      };
-
-      const handleLogin = (userData) => {
-        setUser(userData);
-      };
-
-      const handleRegister = (userData) => {
-        setUser(userData);
-      };
-
-      const addToCart = (product) => {
-        setCart(prevCart => {
-          const existing = prevCart.find(item => item.id === product.id);
-          if (existing) {
-            return prevCart.map(item =>
-              item.id === product.id
-                ? { ...item, quantity: item.quantity + 1 }
-                : item
-            );
-          } else {
-            return [...prevCart, { ...product, quantity: 1 }];
-          }
-        });
-      };
-
-      const featuredProducts = products.slice(0, 4);
-      const deals = products.filter(p => p.discount > 0).slice(0, 4);
 
       return (
         <>
           <header className="site-header">
             <div className="brand">
-              <span className="logo">🌾</span>
+              <div className="logo">📦</div>
               <div>
-                <h1>AgriMarket</h1>
-                <p>Grow your farm with quality products and supplies.</p>
+                <span className="eyebrow">Inventory control</span>
+                <h1>StockWise</h1>
               </div>
             </div>
             <nav>
-              <form className="search-bar" onSubmit={handleSearch}>
-                <input
-                  type="text"
-                  placeholder="Search for seeds, tools, machinery and more..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                />
-                <button type="submit">Search</button>
-              </form>
-              <a href="#categories">Categories</a>
-              <a href="#deals">Deals</a>
-              <a href="#account">Account</a>
-              <div className="cart-icon">
-                <span>🛒</span>
-                <span className="cart-count">{cart.reduce((sum, item) => sum + item.quantity, 0)}</span>
-              </div>
-              {user ? (
-                <div className="user-menu">
-                  <span>Welcome, {user.email}</span>
-                  <button onClick={() => { localStorage.clear(); setUser(null); }}>Logout</button>
-                </div>
-              ) : (
-                <button className="cta" onClick={() => window.location.hash = '#account'}>Login</button>
-              )}
+              <a href="#inventory">Items</a>
+              <a href="#sales">Sales</a>
+              <a href="#purchases">Purchases</a>
+              <a href="#reports">Reports</a>
             </nav>
           </header>
 
-          <nav className="categories-nav">
-            <div className="categories-list">
-              {categories.map((cat, index) => (
-                <a key={index} href="#">{cat.name}</a>
-              ))}
-            </div>
-          </nav>
-
           <main>
-            <section className="hero-banner">
-              <div className="banner-content">
-                <h2>Harvest Season Sale!</h2>
-                <p>Up to 50% off on tractors, seeds, fertilizers, and farming equipment.</p>
-                <button className="cta">Shop Now</button>
+            <section className="hero">
+              <div className="hero-copy">
+                <span className="pill">Real-time stock, sales and purchases</span>
+                <h2>Track every item from purchase order to final sale.</h2>
+                <p>Manage item records, monitor low-stock alerts, record customer sales, log supplier purchases, and review business totals from one clean inventory dashboard.</p>
+                <div className="hero-actions">
+                  <a className="primary-button" href="#inventory">View inventory</a>
+                  <a className="ghost-button" href="#transactions">Add transaction</a>
+                </div>
               </div>
-              <img src="https://via.placeholder.com/800x300?text=Harvest+Sale" alt="Harvest Sale Banner" />
-            </section>
-
-            <section id="categories" className="categories-section">
-              <h2>Shop by Category</h2>
-              <div className="categories-grid">
-                {categories.map((cat, index) => (
-                  <CategoryCard key={index} category={cat} />
-                ))}
-              </div>
-            </section>
-
-            <section className="featured-products">
-              <h2>Featured Products</h2>
-              <div className="products-grid">
-                {featuredProducts.map(product => (
-                  <ProductCard key={product.id} product={product} onAddToCart={addToCart} />
-                ))}
-              </div>
-            </section>
-
-            <section id="deals" className="deals-section">
-              <h2>Today's Deals</h2>
-              <div className="products-grid">
-                {deals.map(product => (
-                  <ProductCard key={product.id} product={product} onAddToCart={addToCart} />
-                ))}
+              <div className="hero-card">
+                <div className="hero-card-header">
+                  <span>Today overview</span>
+                  <strong>{new Date().toLocaleDateString()}</strong>
+                </div>
+                <div className="hero-progress">
+                  <span style={{ width: `${Math.min(100, (totalStock / 250) * 100)}%` }}></span>
+                </div>
+                <ul>
+                  <li><span>Inventory value</span><strong>{currency.format(inventoryValue)}</strong></li>
+                  <li><span>Sales recorded</span><strong>{sales.length}</strong></li>
+                  <li><span>Purchase orders</span><strong>{purchases.length}</strong></li>
+                  <li><span>Low-stock alerts</span><strong>{lowStockCount}</strong></li>
+                </ul>
               </div>
             </section>
 
-            <section id="account" className="account-section">
-              <LoginCard
-                title="Login / Signup"
-                description="Get access to your orders, wishlist and recommendations."
-                actionLabel="Login"
-                helperText="New to AgriMarket?"
-                helperLink="Create an account"
-                role="user"
-                onLogin={handleLogin}
-                onRegister={handleRegister}
-              />
+            <section id="reports" className="metrics-grid">
+              <MetricCard label="Items in stock" value={totalStock.toLocaleString()} note="Units across all locations" />
+              <MetricCard label="Inventory value" value={currency.format(inventoryValue)} note="Based on item cost price" tone="green" />
+              <MetricCard label="Total sales" value={currency.format(salesValue)} note="Revenue from sales records" tone="blue" />
+              <MetricCard label="Purchase spend" value={currency.format(purchaseValue)} note="Supplier purchase total" tone="orange" />
+            </section>
+
+            <section id="inventory" className="panel">
+              <div className="section-heading">
+                <div>
+                  <span className="eyebrow">Item records</span>
+                  <h2>Inventory list</h2>
+                  <p>Search SKU, item name, supplier, category, or location.</p>
+                </div>
+                <input className="search-input" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search inventory..." />
+              </div>
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>SKU</th>
+                      <th>Item</th>
+                      <th>Category</th>
+                      <th>Supplier</th>
+                      <th>Stock</th>
+                      <th>Cost</th>
+                      <th>Price</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredItems.map((item) => (
+                      <tr key={item.id}>
+                        <td>{item.sku}</td>
+                        <td><strong>{item.name}</strong><small>{item.location}</small></td>
+                        <td>{item.category}</td>
+                        <td>{item.supplier}</td>
+                        <td>{item.stock}</td>
+                        <td>{currency.format(item.cost)}</td>
+                        <td>{currency.format(item.price)}</td>
+                        <td><StatusBadge>{item.stock <= item.reorder ? "Low Stock" : "In Stock"}</StatusBadge></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <section id="transactions" className="work-grid">
+              <ItemForm onAddItem={addItem} />
+              <div className="panel transaction-panel">
+                <div className="section-heading compact">
+                  <span className="eyebrow">Transactions</span>
+                  <h2>Record sales & purchases</h2>
+                </div>
+                <div className="transaction-forms">
+                  <div>
+                    <h3>Sales details</h3>
+                    <TransactionForm type="sale" items={items} onAddTransaction={addSale} />
+                  </div>
+                  <div>
+                    <h3>Purchase details</h3>
+                    <TransactionForm type="purchase" items={items} onAddTransaction={addPurchase} />
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section className="history-grid">
+              <div id="sales" className="panel">
+                <div className="section-heading compact">
+                  <span className="eyebrow">Customer invoices</span>
+                  <h2>Sales history</h2>
+                </div>
+                <div className="timeline">
+                  {sales.map((sale) => (
+                    <article key={sale.id}>
+                      <div><strong>{sale.invoice}</strong><span>{sale.date}</span></div>
+                      <p>{sale.customer} bought {sale.quantity} × {sale.item}</p>
+                      <footer><StatusBadge>{sale.status}</StatusBadge><strong>{currency.format(sale.amount)}</strong></footer>
+                    </article>
+                  ))}
+                </div>
+              </div>
+              <div id="purchases" className="panel">
+                <div className="section-heading compact">
+                  <span className="eyebrow">Supplier orders</span>
+                  <h2>Purchase history</h2>
+                </div>
+                <div className="timeline">
+                  {purchases.map((purchase) => (
+                    <article key={purchase.id}>
+                      <div><strong>{purchase.po}</strong><span>{purchase.date}</span></div>
+                      <p>{purchase.supplier} supplied {purchase.quantity} × {purchase.item}</p>
+                      <footer><StatusBadge>{purchase.status}</StatusBadge><strong>{currency.format(purchase.cost)}</strong></footer>
+                    </article>
+                  ))}
+                </div>
+              </div>
             </section>
           </main>
 
           <footer>
-            <div>
-              <h3>AgriMarket</h3>
-              <p>Empowering farmers worldwide with quality products and supplies.</p>
-            </div>
-            <div className="footer-links">
-              <a href="#">About Us</a>
-              <a href="#">Careers</a>
-              <a href="#">Sell on AgriMarket</a>
-              <a href="#">Help Center</a>
-            </div>
+            <strong>StockWise Inventory</strong>
+            <span>Built to track item records, sales, purchases, suppliers, and stock levels.</span>
           </footer>
         </>
       );
     };
 
-    const root = ReactDOM.createRoot(document.getElementById("root"));
-    root.render(<App />);
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
   </script>
 </body>
 </html>
