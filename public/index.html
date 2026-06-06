@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AgriMarket | Agriculture Marketplace</title>
+  <title>InventoryPro | Items, Sales & Purchases</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -13,292 +13,264 @@
   <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
   <script type="text/babel">
-    const LoginCard = ({ title, description, actionLabel, helperText, helperLink, role, onLogin, onRegister }) => {
-      const [status, setStatus] = React.useState("");
-      const [isLoading, setIsLoading] = React.useState(false);
-      const [isRegister, setIsRegister] = React.useState(false);
+    const money = (value) => `$${Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const number = (value) => Number(value || 0).toLocaleString();
 
-      const handleSubmit = async (event) => {
+    const api = async (path, options = {}) => {
+      const token = localStorage.getItem('token');
+      const response = await fetch(path, {
+        ...options,
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...(options.headers || {})
+        }
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.message || 'Request failed');
+      return payload;
+    };
+
+    const LoginPanel = ({ onLogin }) => {
+      const [status, setStatus] = React.useState('');
+      const [loading, setLoading] = React.useState(false);
+
+      const submit = async (event) => {
         event.preventDefault();
-        const formData = new FormData(event.target);
-        const email = formData.get("email");
-        const password = formData.get("password");
-
-        setIsLoading(true);
-        setStatus("");
-
+        setLoading(true);
+        setStatus('');
+        const form = new FormData(event.currentTarget);
         try {
-          const endpoint = isRegister ? "/api/auth/register" : "/api/auth/login";
-          const response = await fetch(endpoint, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({ email, password, role }),
+          const payload = await api('/api/auth/login', {
+            method: 'POST',
+            body: JSON.stringify({ email: form.get('email'), password: form.get('password'), role: 'admin' })
           });
-
-          const payload = await response.json();
-          if (response.ok) {
-            localStorage.setItem("token", payload.token);
-            localStorage.setItem("user", JSON.stringify(payload.user));
-            setStatus(isRegister ? "Account created successfully!" : "Signed in.");
-            if (isRegister) {
-              onRegister && onRegister(payload.user);
-            } else {
-              onLogin && onLogin(payload.user);
-            }
-          } else {
-            setStatus(payload.message || "Error occurred.");
-          }
+          localStorage.setItem('token', payload.token);
+          localStorage.setItem('user', JSON.stringify(payload.user));
+          onLogin(payload.user);
         } catch (error) {
-          setStatus("Unable to reach the server. Please try again.");
+          setStatus(error.message);
         } finally {
-          setIsLoading(false);
+          setLoading(false);
         }
       };
 
       return (
-        <div className={`login-card ${role === "user" ? "alt" : ""}`}>
-          <h2>{title}</h2>
-          <p>{description}</p>
-          <form onSubmit={handleSubmit}>
-            <label>
-              Email
-              <input
-                name="email"
-                type="email"
-                placeholder={role === "admin" ? "admin@agrimarket.com" : "you@email.com"}
-                required
-              />
-            </label>
-            <label>
-              Password
-              <input name="password" type="password" placeholder="Enter your password" required />
-            </label>
-            <button className="cta full" type="submit" disabled={isLoading}>
-              {isLoading ? (isRegister ? "Creating account..." : "Signing in...") : (isRegister ? "Register" : actionLabel)}
-            </button>
-            <span className="helper">
-              {helperText} <a href="#" onClick={() => setIsRegister(!isRegister)}>{isRegister ? "Already have an account? Login" : helperLink}</a>
-            </span>
-            {status && <span className="status">{status}</span>}
-          </form>
-        </div>
+        <main className="login-shell">
+          <section className="hero-card">
+            <p className="eyebrow">Inventory management website</p>
+            <h1>Track every item, sale, and purchase in one clean dashboard.</h1>
+            <p>Monitor stock levels, create sales records, receive purchase stock, and review full transaction details with a simple admin workflow.</p>
+            <div className="hero-features">
+              <span>📦 Item records</span>
+              <span>🧾 Sales history</span>
+              <span>🚚 Purchase details</span>
+              <span>⚠️ Low-stock alerts</span>
+            </div>
+          </section>
+          <section className="login-card">
+            <h2>Admin sign in</h2>
+            <p>Default demo login: <strong>admin@agrimarket.com</strong> / <strong>admin123</strong></p>
+            <form onSubmit={submit}>
+              <label>Email<input name="email" type="email" defaultValue="admin@agrimarket.com" required /></label>
+              <label>Password<input name="password" type="password" defaultValue="admin123" required /></label>
+              <button className="primary" disabled={loading}>{loading ? 'Signing in...' : 'Open inventory dashboard'}</button>
+              {status && <p className="status error">{status}</p>}
+            </form>
+          </section>
+        </main>
       );
     };
 
-    const ProductCard = ({ product, onAddToCart }) => (
-      <div className="product-card">
-        <img src={product.image} alt={product.name} />
-        <h4>{product.name}</h4>
-        <div className="product-price">
-          <span className="current-price">${product.price}</span>
-          {product.original_price && <span className="original-price">${product.original_price}</span>}
-          {product.discount && <span className="discount">{product.discount}% off</span>}
-        </div>
-        <div className="product-rating">
-          <span>⭐ {product.rating}</span>
-          <span>({product.reviews} reviews)</span>
-        </div>
-        <button className="add-to-cart" onClick={() => onAddToCart(product)}>Add to Cart</button>
-      </div>
+    const StatCard = ({ label, value, hint, tone }) => (
+      <article className={`stat-card ${tone || ''}`}>
+        <span>{label}</span>
+        <strong>{value}</strong>
+        <small>{hint}</small>
+      </article>
     );
 
-    const CategoryCard = ({ category }) => (
-      <div className="category-card">
-        <img src={category.image} alt={category.name} />
-        <h4>{category.name}</h4>
-      </div>
-    );
-
-    const App = () => {
-      const [categories, setCategories] = React.useState([]);
-      const [products, setProducts] = React.useState([]);
-      const [searchQuery, setSearchQuery] = React.useState("");
-      const [user, setUser] = React.useState(null);
-      const [cart, setCart] = React.useState([]);
-
-      React.useEffect(() => {
-        fetchCategories();
-        fetchProducts();
-        checkAuth();
-      }, []);
-
-      const fetchCategories = async () => {
-        try {
-          const response = await fetch('/api/categories');
-          const data = await response.json();
-          setCategories(data.categories || []);
-        } catch (error) {
-          console.error('Error fetching categories:', error);
-        }
-      };
-
-      const fetchProducts = async (query = "") => {
-        try {
-          const url = query ? `/api/products?search=${encodeURIComponent(query)}` : '/api/products';
-          const response = await fetch(url);
-          const data = await response.json();
-          setProducts(data.products || []);
-        } catch (error) {
-          console.error('Error fetching products:', error);
-        }
-      };
-
-      const checkAuth = () => {
-        const token = localStorage.getItem("token");
-        const userData = localStorage.getItem("user");
-        if (token && userData) {
-          setUser(JSON.parse(userData));
-        }
-      };
-
-      const handleSearch = (event) => {
+    const ItemForm = ({ categories, onSave }) => {
+      const [status, setStatus] = React.useState('');
+      const submit = async (event) => {
         event.preventDefault();
-        fetchProducts(searchQuery);
+        const form = new FormData(event.currentTarget);
+        const body = Object.fromEntries(form.entries());
+        try {
+          await api('/api/products', { method: 'POST', body: JSON.stringify(body) });
+          event.currentTarget.reset();
+          setStatus('Item added to inventory.');
+          onSave();
+        } catch (error) {
+          setStatus(error.message);
+        }
+      };
+      return (
+        <form className="panel form-grid" onSubmit={submit}>
+          <h3>Add inventory item</h3>
+          <label>SKU<input name="sku" placeholder="INV-001" required /></label>
+          <label>Item name<input name="name" placeholder="Product name" required /></label>
+          <label>Category<select name="category_id"><option value="">No category</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+          <label>Selling price<input name="price" type="number" min="0" step="0.01" required /></label>
+          <label>Cost price<input name="cost_price" type="number" min="0" step="0.01" /></label>
+          <label>Opening stock<input name="stock_quantity" type="number" min="0" defaultValue="0" required /></label>
+          <label>Reorder level<input name="reorder_level" type="number" min="0" defaultValue="5" /></label>
+          <label>Unit<input name="unit" placeholder="pcs, kg, box" defaultValue="pcs" /></label>
+          <label>Supplier<input name="supplier" placeholder="Supplier name" /></label>
+          <label>Location<input name="location" placeholder="Aisle / warehouse" /></label>
+          <label className="wide">Description<textarea name="description" placeholder="Short item notes"></textarea></label>
+          <button className="primary">Save item</button>
+          {status && <p className="status">{status}</p>}
+        </form>
+      );
+    };
+
+    const SaleForm = ({ products, onSave }) => {
+      const [status, setStatus] = React.useState('');
+      const submit = async (event) => {
+        event.preventDefault();
+        const body = Object.fromEntries(new FormData(event.currentTarget).entries());
+        try {
+          await api('/api/orders', { method: 'POST', body: JSON.stringify(body) });
+          event.currentTarget.reset();
+          setStatus('Sale recorded and stock reduced.');
+          onSave();
+        } catch (error) {
+          setStatus(error.message);
+        }
+      };
+      return (
+        <form className="panel compact-form" onSubmit={submit}>
+          <h3>Record sale</h3>
+          <label>Item<select name="product_id" required><option value="">Select item</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name} ({number(p.stock_quantity)} in stock)</option>)}</select></label>
+          <label>Quantity<input name="quantity" type="number" min="1" defaultValue="1" required /></label>
+          <label>Customer<input name="customer_name" placeholder="Walk-in customer" /></label>
+          <label>Payment<select name="payment_method"><option>cash</option><option>card</option><option>bank transfer</option><option>credit</option></select></label>
+          <button className="primary">Save sale</button>
+          {status && <p className="status">{status}</p>}
+        </form>
+      );
+    };
+
+    const PurchaseForm = ({ products, onSave }) => {
+      const [status, setStatus] = React.useState('');
+      const submit = async (event) => {
+        event.preventDefault();
+        const body = Object.fromEntries(new FormData(event.currentTarget).entries());
+        try {
+          await api('/api/purchases', { method: 'POST', body: JSON.stringify(body) });
+          event.currentTarget.reset();
+          setStatus('Purchase recorded and stock increased.');
+          onSave();
+        } catch (error) {
+          setStatus(error.message);
+        }
+      };
+      return (
+        <form className="panel compact-form" onSubmit={submit}>
+          <h3>Record purchase</h3>
+          <label>Item<select name="product_id" required><option value="">Select item</option>{products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+          <label>Supplier<input name="supplier" placeholder="Supplier name" required /></label>
+          <label>Quantity<input name="quantity" type="number" min="1" defaultValue="1" required /></label>
+          <label>Unit cost<input name="unit_cost" type="number" min="0" step="0.01" required /></label>
+          <label>Invoice<input name="invoice_number" placeholder="INV-2026-001" /></label>
+          <label>Payment<select name="payment_status"><option>paid</option><option>due</option><option>partial</option></select></label>
+          <button className="primary">Save purchase</button>
+          {status && <p className="status">{status}</p>}
+        </form>
+      );
+    };
+
+    const Dashboard = ({ user, onLogout }) => {
+      const [products, setProducts] = React.useState([]);
+      const [categories, setCategories] = React.useState([]);
+      const [orders, setOrders] = React.useState([]);
+      const [purchases, setPurchases] = React.useState([]);
+      const [query, setQuery] = React.useState('');
+      const [summary, setSummary] = React.useState({});
+
+      const loadData = async () => {
+        const [productData, categoryData, orderData, purchaseData, inventoryStats, salesStats, purchaseStats] = await Promise.all([
+          api('/api/products'),
+          api('/api/categories'),
+          api('/api/orders'),
+          api('/api/purchases'),
+          api('/api/products/summary/totals'),
+          api('/api/orders/summary/totals'),
+          api('/api/purchases/summary/totals')
+        ]);
+        setProducts(productData.products || []);
+        setCategories(categoryData.categories || []);
+        setOrders(orderData.orders || []);
+        setPurchases(purchaseData.purchases || []);
+        setSummary({ ...inventoryStats.summary, ...salesStats.summary, ...purchaseStats.summary });
       };
 
-      const handleLogin = (userData) => {
-        setUser(userData);
-      };
+      React.useEffect(() => { loadData().catch(console.error); }, []);
 
-      const handleRegister = (userData) => {
-        setUser(userData);
-      };
-
-      const addToCart = (product) => {
-        setCart(prevCart => {
-          const existing = prevCart.find(item => item.id === product.id);
-          if (existing) {
-            return prevCart.map(item =>
-              item.id === product.id
-                ? { ...item, quantity: item.quantity + 1 }
-                : item
-            );
-          } else {
-            return [...prevCart, { ...product, quantity: 1 }];
-          }
-        });
-      };
-
-      const featuredProducts = products.slice(0, 4);
-      const deals = products.filter(p => p.discount > 0).slice(0, 4);
+      const filteredProducts = products.filter((product) => [product.name, product.sku, product.supplier, product.category_name].join(' ').toLowerCase().includes(query.toLowerCase()));
+      const lowStock = products.filter((product) => Number(product.stock_quantity) <= Number(product.reorder_level));
 
       return (
-        <>
-          <header className="site-header">
-            <div className="brand">
-              <span className="logo">🌾</span>
+        <div className="app-shell">
+          <aside className="sidebar">
+            <h2>InventoryPro</h2>
+            <a href="#overview">Overview</a>
+            <a href="#items">Items</a>
+            <a href="#sales">Sales</a>
+            <a href="#purchases">Purchases</a>
+            <button onClick={onLogout}>Logout</button>
+          </aside>
+          <main className="dashboard">
+            <header className="topbar">
               <div>
-                <h1>AgriMarket</h1>
-                <p>Grow your farm with quality products and supplies.</p>
+                <p className="eyebrow">Admin dashboard</p>
+                <h1>Items, sales & purchase records</h1>
               </div>
-            </div>
-            <nav>
-              <form className="search-bar" onSubmit={handleSearch}>
-                <input
-                  type="text"
-                  placeholder="Search for seeds, tools, machinery and more..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                />
-                <button type="submit">Search</button>
-              </form>
-              <a href="#categories">Categories</a>
-              <a href="#deals">Deals</a>
-              <a href="#account">Account</a>
-              <div className="cart-icon">
-                <span>🛒</span>
-                <span className="cart-count">{cart.reduce((sum, item) => sum + item.quantity, 0)}</span>
-              </div>
-              {user ? (
-                <div className="user-menu">
-                  <span>Welcome, {user.email}</span>
-                  <button onClick={() => { localStorage.clear(); setUser(null); }}>Logout</button>
-                </div>
-              ) : (
-                <button className="cta" onClick={() => window.location.hash = '#account'}>Login</button>
-              )}
-            </nav>
-          </header>
+              <span className="user-pill">{user.email}</span>
+            </header>
 
-          <nav className="categories-nav">
-            <div className="categories-list">
-              {categories.map((cat, index) => (
-                <a key={index} href="#">{cat.name}</a>
-              ))}
-            </div>
-          </nav>
-
-          <main>
-            <section className="hero-banner">
-              <div className="banner-content">
-                <h2>Harvest Season Sale!</h2>
-                <p>Up to 50% off on tractors, seeds, fertilizers, and farming equipment.</p>
-                <button className="cta">Shop Now</button>
-              </div>
-              <img src="https://via.placeholder.com/800x300?text=Harvest+Sale" alt="Harvest Sale Banner" />
+            <section id="overview" className="stats-grid">
+              <StatCard label="Total items" value={number(summary.total_items)} hint={`${number(summary.total_stock)} total units`} />
+              <StatCard label="Inventory value" value={money(summary.inventory_value)} hint="Based on selling price" />
+              <StatCard label="Sales revenue" value={money(summary.sales_revenue)} hint={`${number(summary.units_sold)} units sold`} tone="green" />
+              <StatCard label="Purchase spend" value={money(summary.purchase_spend)} hint={`${number(summary.units_purchased)} units purchased`} tone="orange" />
             </section>
 
-            <section id="categories" className="categories-section">
-              <h2>Shop by Category</h2>
-              <div className="categories-grid">
-                {categories.map((cat, index) => (
-                  <CategoryCard key={index} category={cat} />
-                ))}
-              </div>
+            {lowStock.length > 0 && <section className="alert">⚠️ Low stock: {lowStock.map((p) => `${p.name} (${p.stock_quantity})`).join(', ')}</section>}
+
+            <section className="forms-row">
+              <SaleForm products={products} onSave={loadData} />
+              <PurchaseForm products={products} onSave={loadData} />
             </section>
 
-            <section className="featured-products">
-              <h2>Featured Products</h2>
-              <div className="products-grid">
-                {featuredProducts.map(product => (
-                  <ProductCard key={product.id} product={product} onAddToCart={addToCart} />
-                ))}
-              </div>
+            <ItemForm categories={categories} onSave={loadData} />
+
+            <section id="items" className="panel">
+              <div className="section-head"><h3>Item records</h3><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search item, SKU, supplier..." /></div>
+              <div className="table-wrap"><table><thead><tr><th>SKU</th><th>Item</th><th>Category</th><th>Stock</th><th>Reorder</th><th>Price</th><th>Cost</th><th>Supplier</th><th>Location</th></tr></thead><tbody>{filteredProducts.map((p) => <tr key={p.id} className={Number(p.stock_quantity) <= Number(p.reorder_level) ? 'low' : ''}><td>{p.sku}</td><td>{p.name}</td><td>{p.category_name || '-'}</td><td>{number(p.stock_quantity)} {p.unit}</td><td>{number(p.reorder_level)}</td><td>{money(p.price)}</td><td>{money(p.cost_price)}</td><td>{p.supplier || '-'}</td><td>{p.location || '-'}</td></tr>)}</tbody></table></div>
             </section>
 
-            <section id="deals" className="deals-section">
-              <h2>Today's Deals</h2>
-              <div className="products-grid">
-                {deals.map(product => (
-                  <ProductCard key={product.id} product={product} onAddToCart={addToCart} />
-                ))}
-              </div>
-            </section>
-
-            <section id="account" className="account-section">
-              <LoginCard
-                title="Login / Signup"
-                description="Get access to your orders, wishlist and recommendations."
-                actionLabel="Login"
-                helperText="New to AgriMarket?"
-                helperLink="Create an account"
-                role="user"
-                onLogin={handleLogin}
-                onRegister={handleRegister}
-              />
+            <section className="history-grid">
+              <div id="sales" className="panel"><h3>Sales details</h3><div className="table-wrap"><table><thead><tr><th>Date</th><th>Item</th><th>Qty</th><th>Total</th><th>Customer</th><th>Payment</th></tr></thead><tbody>{orders.map((o) => <tr key={o.id}><td>{new Date(o.created_at).toLocaleDateString()}</td><td>{o.product_name}</td><td>{number(o.quantity)}</td><td>{money(o.total_price)}</td><td>{o.customer_name || '-'}</td><td>{o.payment_method}</td></tr>)}</tbody></table></div></div>
+              <div id="purchases" className="panel"><h3>Purchase details</h3><div className="table-wrap"><table><thead><tr><th>Date</th><th>Item</th><th>Supplier</th><th>Qty</th><th>Unit cost</th><th>Total</th><th>Invoice</th></tr></thead><tbody>{purchases.map((p) => <tr key={p.id}><td>{new Date(p.purchased_at).toLocaleDateString()}</td><td>{p.product_name}</td><td>{p.supplier}</td><td>{number(p.quantity)}</td><td>{money(p.unit_cost)}</td><td>{money(p.total_cost)}</td><td>{p.invoice_number || '-'}</td></tr>)}</tbody></table></div></div>
             </section>
           </main>
-
-          <footer>
-            <div>
-              <h3>AgriMarket</h3>
-              <p>Empowering farmers worldwide with quality products and supplies.</p>
-            </div>
-            <div className="footer-links">
-              <a href="#">About Us</a>
-              <a href="#">Careers</a>
-              <a href="#">Sell on AgriMarket</a>
-              <a href="#">Help Center</a>
-            </div>
-          </footer>
-        </>
+        </div>
       );
     };
 
-    const root = ReactDOM.createRoot(document.getElementById("root"));
-    root.render(<App />);
+    const App = () => {
+      const [user, setUser] = React.useState(() => JSON.parse(localStorage.getItem('user') || 'null'));
+      const logout = () => {
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        setUser(null);
+      };
+      return user ? <Dashboard user={user} onLogout={logout} /> : <LoginPanel onLogin={setUser} />;
+    };
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
   </script>
 </body>
 </html>
